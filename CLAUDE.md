@@ -80,6 +80,7 @@ App.tsx
 ### Key Interactions
 
 - **Long press** (500ms) on project tile: Shows context menu (Edit Project, Mark Completed, Tasks, Notes, Delete)
+  - Dismiss by clicking/tapping outside, or pressing **Esc** (keyboard)
   - **Edit Project**: opens AddProjectModal with name + color fields; when >1 board exists also shows a **Board** dropdown pre-set to the current board — changing it moves the project to the first available slot on the target board (alerts if full)
 - **Double-click** on project tile: Opens task modal
 - **Double-tap/double-click** on board tab: Opens a menu with Rename and Delete options
@@ -107,10 +108,12 @@ App.tsx
   - Position: `top-3 right-3`
   - Shown when `project.tasks.some(task => task.status !== 'done')`
 
-- **Next-task post-it** (bottom-left of tile): shows the task pinned as "next"
+- **Next-task post-it** (centered "hero" note on the tile): shows the task pinned as "next"
   - Pin it via the `Pin` icon on a task row in TaskModal; only one task per project can be pinned (pinning one unpins the rest)
-  - Post-it uses the tile color; text is dark or light by luminance (`readableTextColor` in `ProjectTile.tsx`); slight tilt + red push-pin
-  - Sized relative to the tile (`w-[48%]`, min 110px / max 220px), 13px text clamped to 3 lines; tile name moves to the top (`items-start pt-11`) while a post-it is shown
+  - Post-it uses the tile color; text is dark or light by luminance (`readableTextColor` in `ProjectTile.tsx`); -2deg tilt, deep shadow, red push-pin
+  - Layout: tile switches to `flex-col`; project name becomes a smaller line at the top, note is centered below it (`my-auto`), `w-[80%]` (max 360px), `min-h-[55%]`, bold 24px text (19px at `md`, where the 3x3 grid tiles are smallest), clamped to 3 lines
+  - `compactPostIt` prop (passed by MobileProjectCarousel in landscape, 180px tiles): `w-[85%]`, 15px text
+  - Wiggle: `.postit-wiggle` keyframes in `src/index.css` play once when the tile mounts (page load, swiping the carousel); disabled under `prefers-reduced-motion`
   - Clicking the post-it opens TaskModal; hidden on completed projects
   - Marking the task Done (TaskModal status cycle or Kanban drag to Done) clears `is_next`, removing the post-it
   - Requires migration: `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS is_next boolean NOT NULL DEFAULT false;` — TaskModal shows an inline error if the column is missing

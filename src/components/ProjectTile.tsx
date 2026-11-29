@@ -25,6 +25,8 @@ interface ProjectTileProps {
   onToggleCompleted: (id: string) => void;
   onOpenKanban?: (project: Project) => void;
   onRequestMove?: (project: Project) => void;
+  /** Smaller post-it for short tiles (e.g. 3-up landscape phone carousel) */
+  compactPostIt?: boolean;
   isDragging: boolean;
   isDragOver: boolean;
   dragListeners?: React.HTMLAttributes<HTMLDivElement>;
@@ -40,6 +42,7 @@ export default function ProjectTile({
   onToggleCompleted,
   onOpenKanban,
   onRequestMove,
+  compactPostIt = false,
   isDragging,
   isDragOver,
   dragListeners,
@@ -118,13 +121,21 @@ export default function ProjectTile({
         setShowMenu(false);
       }
     };
+    // Esc closes the menu without choosing anything
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowMenu(false);
+      }
+    };
     if (showMenu) {
       document.addEventListener('mousedown', handleClickOutside);
       document.addEventListener('touchstart', handleClickOutside);
+      document.addEventListener('keydown', handleKeyDown);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('touchstart', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
   }, [showMenu]);
 
@@ -171,7 +182,7 @@ export default function ProjectTile({
   return (
     <div
       ref={tileRef}
-      className={`relative w-full h-full bg-zinc-800 rounded-lg flex ${nextTask ? 'items-start pt-11' : 'items-center'} justify-center transition-opacity duration-300 cursor-pointer select-none ${isDragging ? 'opacity-50' : ''} ${project.completed ? 'opacity-50' : ''}`}
+      className={`relative w-full h-full bg-zinc-800 rounded-lg flex ${nextTask ? `flex-col items-center justify-start ${compactPostIt ? 'pt-2 pb-5' : 'pt-4 pb-7'}` : 'items-center justify-center'} transition-opacity duration-300 cursor-pointer select-none ${isDragging ? 'opacity-50' : ''} ${project.completed ? 'opacity-50' : ''}`}
       style={{
         borderWidth: '2px',
         borderColor: isDragOver ? '#3B82F6' : project.color,
@@ -233,17 +244,22 @@ export default function ProjectTile({
           title="Open tasks"
         />
       )}
-      <h2 className={`${nextTask ? 'text-xl sm:text-2xl' : 'text-2xl'} font-bold text-white text-center px-4`}>{project.name}</h2>
+      <h2 className={`${nextTask ? `${compactPostIt ? 'text-sm mb-1' : 'text-lg sm:text-xl mb-3'} px-10` : 'text-2xl px-4'} font-bold text-white text-center`}>{project.name}</h2>
 
       {nextTask && (
         <button
           type="button"
-          className="absolute left-2 bottom-2 w-[48%] min-w-[110px] max-w-[220px] text-left rounded-sm px-2.5 pt-3 pb-2"
+          // Centered "hero" note: the main thing you see on the tile
+          className={`postit-wiggle relative my-auto flex items-center justify-center text-center rounded-sm ${
+            compactPostIt
+              ? 'w-[85%] min-h-[55%] px-3 pt-4 pb-3'
+              : 'w-[80%] max-w-[360px] min-h-[55%] px-5 pt-7 pb-5'
+          }`}
           style={{
             backgroundColor: project.color,
             color: readableTextColor(project.color),
-            transform: 'rotate(-3deg)',
-            boxShadow: '2px 4px 10px rgba(0,0,0,0.6)',
+            transform: 'rotate(-2deg)',
+            boxShadow: '4px 10px 24px rgba(0,0,0,0.75), 0 2px 4px rgba(0,0,0,0.5)',
           }}
           onMouseDown={(e) => e.stopPropagation()}
           onTouchStart={(e) => e.stopPropagation()}
@@ -255,12 +271,12 @@ export default function ProjectTile({
         >
           {/* Push pin */}
           <span
-            className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full"
+            className={`absolute left-1/2 -translate-x-1/2 rounded-full ${compactPostIt ? '-top-1.5 w-3.5 h-3.5' : '-top-2.5 w-5 h-5'}`}
             style={{ backgroundColor: '#E74C3C', boxShadow: '0 1px 3px rgba(0,0,0,0.6)' }}
             aria-hidden="true"
           />
           <span
-            className="block text-[13px] font-semibold leading-snug break-words"
+            className={`block ${compactPostIt ? 'text-[15px]' : 'text-[24px] md:text-[19px] lg:text-[24px]'} font-bold leading-snug break-words`}
             style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
           >
             {nextTask.description}
