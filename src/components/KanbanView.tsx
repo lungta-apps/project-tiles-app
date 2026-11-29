@@ -302,10 +302,12 @@ export default function KanbanView({ project, onClose }: KanbanViewProps) {
       const newStatus = overId as Status;
       if (draggedTask.status === newStatus) return;
       const previousTasks = tasks;
-      setTasks(tasks.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)));
+      // Finishing the pinned "next" task removes its post-it
+      const clearsNext = newStatus === 'done' && !!draggedTask.is_next;
+      setTasks(tasks.map((t) => (t.id === taskId ? { ...t, status: newStatus, ...(clearsNext ? { is_next: false } : {}) } : t)));
       const { error } = await supabase
         .from('tasks')
-        .update({ status: newStatus, updated_at: new Date().toISOString() })
+        .update({ status: newStatus, ...(clearsNext ? { is_next: false } : {}), updated_at: new Date().toISOString() })
         .eq('id', taskId);
       if (error) { console.error('Error updating status:', error); setTasks(previousTasks); }
     } else if (overTask) {
@@ -343,10 +345,12 @@ export default function KanbanView({ project, onClose }: KanbanViewProps) {
         // Dropped on a card in a different column — change status
         const newStatus = overTask.status;
         const previousTasks = tasks;
-        setTasks(tasks.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t)));
+        // Finishing the pinned "next" task removes its post-it
+        const clearsNext = newStatus === 'done' && !!draggedTask.is_next;
+        setTasks(tasks.map((t) => (t.id === taskId ? { ...t, status: newStatus, ...(clearsNext ? { is_next: false } : {}) } : t)));
         const { error } = await supabase
           .from('tasks')
-          .update({ status: newStatus, updated_at: new Date().toISOString() })
+          .update({ status: newStatus, ...(clearsNext ? { is_next: false } : {}), updated_at: new Date().toISOString() })
           .eq('id', taskId);
         if (error) { console.error('Error updating status:', error); setTasks(previousTasks); }
       }

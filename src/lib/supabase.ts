@@ -40,5 +40,6 @@ export interface Task {
   updated_at: string;
   start_date?: string | null;
   end_date?: string | null;
+  is_next?: boolean;
 }
 

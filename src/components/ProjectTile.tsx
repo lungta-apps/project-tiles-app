@@ -3,6 +3,18 @@ import { LayoutDashboard } from 'lucide-react';
 import { Project } from '../lib/supabase';
 import { useIsMobile } from '@/hooks/useIsMobile';
 
+// Dark or light text depending on how bright the background color is
+function readableTextColor(hex: string): string {
+  const h = hex.replace('#', '');
+  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  if ([r, g, b].some(Number.isNaN)) return '#111827';
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.55 ? '#111827' : '#FFFFFF';
+}
+
 // Combines props for both features
 interface ProjectTileProps {
   project: Project;
@@ -146,6 +158,10 @@ export default function ProjectTile({
 
   const hasIncompleteTasks = project.tasks && project.tasks.some(task => task.status !== 'done');
   const hasNotes = project.notes && project.notes.trim().length > 0;
+  // The task pinned as "next" shows as a post-it (hidden on completed projects)
+  const nextTask = project.completed
+    ? undefined
+    : project.tasks?.find((task) => task.is_next && task.status !== 'done');
 
   // Merge our touch handlers with dnd-kit's so neither overrides the other.
   // Spreading dragListeners then defining onTouchStart directly would override dnd-kit's handler.
@@ -155,7 +171,7 @@ export default function ProjectTile({
   return (
     <div
       ref={tileRef}
-      className={`relative w-full h-full bg-zinc-800 rounded-lg flex items-center justify-center transition-opacity duration-300 cursor-pointer select-none ${isDragging ? 'opacity-50' : ''} ${project.completed ? 'opacity-50' : ''}`}
+      className={`relative w-full h-full bg-zinc-800 rounded-lg flex ${nextTask ? 'items-start pt-11' : 'items-center'} justify-center transition-opacity duration-300 cursor-pointer select-none ${isDragging ? 'opacity-50' : ''} ${project.completed ? 'opacity-50' : ''}`}
       style={{
         borderWidth: '2px',
         borderColor: isDragOver ? '#3B82F6' : project.color,
@@ -217,7 +233,40 @@ export default function ProjectTile({
           title="Open tasks"
         />
       )}
-      <h2 className="text-2xl font-bold text-white text-center px-4">{project.name}</h2>
+      <h2 className={`${nextTask ? 'text-xl sm:text-2xl' : 'text-2xl'} font-bold text-white text-center px-4`}>{project.name}</h2>
+
+      {nextTask && (
+        <button
+          type="button"
+          className="absolute left-2 bottom-2 w-[48%] min-w-[110px] max-w-[220px] text-left rounded-sm px-2.5 pt-3 pb-2"
+          style={{
+            backgroundColor: project.color,
+            color: readableTextColor(project.color),
+            transform: 'rotate(-3deg)',
+            boxShadow: '2px 4px 10px rgba(0,0,0,0.6)',
+          }}
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onDragStart={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); onShowTasks(project); }}
+          aria-label={`Next task: ${nextTask.description}. Open tasks`}
+          title={nextTask.description}
+        >
+          {/* Push pin */}
+          <span
+            className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full"
+            style={{ backgroundColor: '#E74C3C', boxShadow: '0 1px 3px rgba(0,0,0,0.6)' }}
+            aria-hidden="true"
+          />
+          <span
+            className="block text-[13px] font-semibold leading-snug break-words"
+            style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+          >
+            {nextTask.description}
+          </span>
+        </button>
+      )}
 
       <button
         type="button"
