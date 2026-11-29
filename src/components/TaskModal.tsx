@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Trash2, Circle, Clock, CheckCircle2, GripVertical } from 'lucide-react';
+import { Trash2, Circle, Clock, CheckCircle2, GripVertical, Pin } from 'lucide-react';
 import {
   DndContext,
   DragEndEvent,
@@ -24,6 +24,7 @@ type UITask = {
   id: string | null;
   description: string;
   status: 'todo' | 'in_progress' | 'done';
+  isNext: boolean;
 };
 
 const makeKey = () => Math.random().toString(36).slice(2, 9);
@@ -35,10 +36,11 @@ interface SortableTaskRowProps {
   index: number;
   onDescriptionChange: (index: number, value: string) => void;
   onStatusCycle: (index: number) => void;
+  onToggleNext: (index: number) => void;
   onDelete: (index: number) => void;
 }
 
-function SortableTaskRow({ task, index, onDescriptionChange, onStatusCycle, onDelete }: SortableTaskRowProps) {
+function SortableTaskRow({ task, index, onDescriptionChange, onStatusCycle, onToggleNext, onDelete }: SortableTaskRowProps) {
   const [confirming, setConfirming] = useState(false);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.key,
@@ -92,6 +94,24 @@ function SortableTaskRow({ task, index, onDescriptionChange, onStatusCycle, onDe
         onChange={(e) => onDescriptionChange(index, e.target.value)}
       />
 
+      {/* Pin as "next task" — shows a post-it on the project tile */}
+      {task.description.trim() && task.status !== 'done' ? (
+        <button
+          type="button"
+          onClick={() => onToggleNext(index)}
+          className={`flex-shrink-0 p-1.5 rounded transition-colors ${
+            task.isNext ? 'text-yellow-300' : 'text-gray-500 hover:text-gray-300'
+          }`}
+          aria-label={task.isNext ? 'Unpin as next task' : 'Pin as next task'}
+          aria-pressed={task.isNext}
+          title={task.isNext ? 'Next task (tap to unpin)' : 'Mark as next task'}
+        >
+          <Pin size={18} fill={task.isNext ? 'currentColor' : 'none'} />
+        </button>
+      ) : (
+        <span className="flex-shrink-0 w-[30px]" aria-hidden="true" />
+      )}
+
       {/* Delete button / inline confirmation */}
       {confirming ? (
         <div className="flex items-center gap-1 flex-shrink-0">
@@ -130,6 +150,7 @@ function SortableTaskRow({ task, index, onDescriptionChange, onStatusCycle, onDe
 const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
   const [tasks, setTasks] = useState<UITask[]>([]);
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchTasks = async () => {
@@ -149,6 +170,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
         id: task.id,
         description: task.description,
         status: task.status,
+        isNext: !!task.is_next,
       }));
 
       setTasks(loadedTasks);
@@ -167,8 +189,16 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
     const newTasks = [...tasks];
     const current = newTasks[index].status;
     const next = current === 'todo' ? 'in_progress' : current === 'in_progress' ? 'done' : 'todo';
-    newTasks[index] = { ...newTasks[index], status: next };
+    // Finishing the pinned task removes its post-it
+    newTasks[index] = { ...newTasks[index], status: next, isNext: next === 'done' ? false : newTasks[index].isNext };
     setTasks(newTasks);
+  };
+
+  // Only one task per project can be the "next" task
+  const handleToggleNext = (index: number) => {
+    setTasks((prev) =>
+      prev.map((t, i) => ({ ...t, isNext: i === index ? !t.isNext : false }))
+    );
   };
 
   const handleDeleteTask = (index: number) => {
@@ -180,7 +210,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
   };
 
   const handleAddTask = () => {
-    setTasks((prev) => [...prev, { key: makeKey(), id: null, description: '', status: 'todo' as const }]);
+    setTasks((prev) => [...prev, { key: makeKey(), id: null, description: '', status: 'todo' as const, isNext: false }]);
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -193,6 +223,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
   };
 
   const handleSaveTasks = async () => {
+    setSaveError(null);
     try {
       const tasksToInsert: Omit<Task, 'id' | 'created_at' | 'updated_at'>[] = [];
       const tasksToUpdate: Omit<Task, 'created_at' | 'updated_at'>[] = [];
@@ -208,6 +239,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
             description,
             status: task.status,
             position: index,
+            is_next: task.isNext,
           });
         } else {
           tasksToInsert.push({
@@ -215,6 +247,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
             description,
             status: task.status,
             position: index,
+            is_next: task.isNext,
           });
         }
       });
@@ -238,6 +271,12 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
       onClose();
     } catch (error) {
       console.error('Error saving tasks:', error);
+      const message = (error as { message?: string })?.message ?? '';
+      setSaveError(
+        message.includes('is_next')
+          ? 'Could not save: the "is_next" column is missing. Run the tasks migration in Supabase.'
+          : 'Could not save tasks. Please try again.'
+      );
     }
   };
 
@@ -255,6 +294,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
                   index={i}
                   onDescriptionChange={handleDescriptionChange}
                   onStatusCycle={handleStatusCycle}
+                  onToggleNext={handleToggleNext}
                   onDelete={handleDeleteTask}
                 />
               ))}
@@ -268,6 +308,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
         >
           + Add Task
         </button>
+        {saveError && <p className="mt-3 text-sm text-red-400">{saveError}</p>}
         <div className="mt-4 flex justify-end">
           <button
             onClick={handleSaveTasks}

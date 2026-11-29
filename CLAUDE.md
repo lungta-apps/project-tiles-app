@@ -44,7 +44,7 @@ The app uses three main tables:
 - **tasks**: Task items belonging to projects
   - Each task belongs to a project (`project_id` foreign key)
   - Maximum 10 tasks per project
-  - Fields: `description`, `status` (`'todo'` | `'in_progress'` | `'done'`), `position` (int)
+  - Fields: `description`, `status` (`'todo'` | `'in_progress'` | `'done'`), `position` (int), `is_next` (boolean — at most one per project)
 
 ### State Management & Data Flow
 
@@ -106,6 +106,14 @@ App.tsx
   - Color: `#1ABC9C` with glow effect matching tile border style
   - Position: `top-3 right-3`
   - Shown when `project.tasks.some(task => task.status !== 'done')`
+
+- **Next-task post-it** (bottom-left of tile): shows the task pinned as "next"
+  - Pin it via the `Pin` icon on a task row in TaskModal; only one task per project can be pinned (pinning one unpins the rest)
+  - Post-it uses the tile color; text is dark or light by luminance (`readableTextColor` in `ProjectTile.tsx`); slight tilt + red push-pin
+  - Sized relative to the tile (`w-[48%]`, min 110px / max 220px), 13px text clamped to 3 lines; tile name moves to the top (`items-start pt-11`) while a post-it is shown
+  - Clicking the post-it opens TaskModal; hidden on completed projects
+  - Marking the task Done (TaskModal status cycle or Kanban drag to Done) clears `is_next`, removing the post-it
+  - Requires migration: `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS is_next boolean NOT NULL DEFAULT false;` — TaskModal shows an inline error if the column is missing
 
 ### Color System
 
@@ -181,7 +189,7 @@ When the TaskModal closes, always reload projects to update task indicators:
 - **Scope picker**: clicking Timeline shows a dropdown with "This board" (current board name shown as subtitle) or "All boards"; passes `boardId` prop to GanttModal to filter accordingly; modal header shows "Timeline — [Board Name]" when filtered
 - Shows all active (non-completed) projects on a horizontal timeline
 - **Header**: single row of month labels only (week number row removed). Month boundaries use `buildMonthSections()` which calls `dayPixelOffset('YYYY-MM-01', weeks)` for day-level precision — the Sep/Oct separator lands at the exact pixel of Oct 1, not snapped to the nearest Monday. `MonthSection` type has `left` + `width` (pixels); `WEEK_H` constant removed.
-- **Range**: May 1 of current year → May 1 of next year; starts on the first Monday on/after May 1
+- **Range**: rolling window — 3 months before the current month through 12 months after (`MONTHS_BEFORE` / `MONTHS_AFTER` constants); starts on the first Monday on/after that start date. On open, the chart auto-scrolls so the 1st of the current month is at the left edge (`scrollRef`).
 - **Bar positioning**: day-level precision via `dayPixelOffset()` — bars land on the exact calendar day, not snapped to week boundaries. End date is inclusive (+1 day width). Adjacent projects sharing a boundary date touch but don't overlap.
 - Bars use project tile color + glow; tooltip on hover shows date range
 - Today line (red) runs through all rows
