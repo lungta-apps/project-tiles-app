@@ -222,6 +222,13 @@ When the TaskModal closes, always reload projects to update task indicators:
   ```
 - Uses `select('*')` so modal loads even before migration; save shows inline error if columns are missing
 
+## Installable App (PWA manifest)
+
+- `public/manifest.webmanifest`: name "Project Grid Tracker", short name "Project Tiles", `display: standalone`, black background/theme
+- Icons in `public/`: `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (full-bleed, grid inside safe zone), `apple-touch-icon.png`, plus `favicon.svg` for the browser tab — a glowing 3x3 tile grid on black
+- Linked from `index.html` (`<link rel="manifest">`, icons, `theme-color`)
+- No service worker / offline mode (data lives in Supabase). Edge/Chrome offer "Install" when served over HTTPS (or localhost)
+
 ## Supabase Configuration
 
 Environment variables required (in `.env`):
