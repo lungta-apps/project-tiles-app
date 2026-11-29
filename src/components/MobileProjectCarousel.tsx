@@ -137,6 +137,7 @@ export default function MobileProjectCarousel({
                     onShowTasks={onShowTasks}
                     onShowNotes={onShowNotes}
                     onRequestMove={onRequestMove}
+                    compactPostIt={isLandscape}
                     isDragging={false}
                     isDragOver={false}
                   />

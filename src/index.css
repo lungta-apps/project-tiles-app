@@ -11,3 +11,24 @@
 .scrollbar-hide::-webkit-scrollbar {
   display: none;  /* Chrome, Safari and Opera */
 }
+
+/* Next-task post-it: small wiggle when the tile appears, settling at -2deg */
+@keyframes postit-wiggle {
+  0%   { transform: rotate(-2deg) scale(1); }
+  15%  { transform: rotate(3deg) scale(1.06); }
+  30%  { transform: rotate(-5deg) scale(1.06); }
+  45%  { transform: rotate(3deg) scale(1.03); }
+  60%  { transform: rotate(-3deg) scale(1.01); }
+  75%  { transform: rotate(0deg) scale(1); }
+  100% { transform: rotate(-2deg) scale(1); }
+}
+
+.postit-wiggle {
+  animation: postit-wiggle 0.9s ease-in-out 0.15s 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .postit-wiggle {
+    animation: none;
+  }
+}
