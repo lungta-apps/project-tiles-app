@@ -3,16 +3,19 @@ import { LayoutDashboard } from 'lucide-react';
 import { Project } from '../lib/supabase';
 import { useIsMobile } from '@/hooks/useIsMobile';
 
-// Dark or light text depending on how bright the background color is
-function readableTextColor(hex: string): string {
-  const h = hex.replace('#', '');
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  if ([r, g, b].some(Number.isNaN)) return '#111827';
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return luminance > 0.55 ? '#111827' : '#FFFFFF';
+// Rainbow gradient for a post-it. Seeded by the task id, so each note gets its
+// own starting color and direction, and keeps the same look every time it loads.
+function rainbowGradient(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  const startHue = hash % 360;
+  const angle = 100 + ((hash >>> 9) % 140); // 100–239deg: mostly diagonal
+  const stops = [0, 60, 120, 180, 240, 300].map(
+    (offset, i) => `hsl(${(startHue + offset) % 360} 90% 72%) ${i * 20}%`
+  );
+  return `linear-gradient(${angle}deg, ${stops.join(', ')})`;
 }
 
 // Combines props for both features
@@ -256,8 +259,8 @@ export default function ProjectTile({
               : 'w-[80%] max-w-[360px] min-h-[55%] px-5 pt-7 pb-5'
           }`}
           style={{
-            backgroundColor: project.color,
-            color: readableTextColor(project.color),
+            background: rainbowGradient(nextTask.id),
+            color: '#111827',
             transform: 'rotate(-2deg)',
             boxShadow: '4px 10px 24px rgba(0,0,0,0.75), 0 2px 4px rgba(0,0,0,0.5)',
           }}

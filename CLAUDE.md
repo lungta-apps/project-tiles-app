@@ -110,7 +110,7 @@ App.tsx
 
 - **Next-task post-it** (centered "hero" note on the tile): shows the task pinned as "next"
   - Pin it via the `Pin` icon on a task row in TaskModal; only one task per project can be pinned (pinning one unpins the rest)
-  - Post-it uses the tile color; text is dark or light by luminance (`readableTextColor` in `ProjectTile.tsx`); -2deg tilt, deep shadow, red push-pin
+  - Post-it background is a rainbow gradient from `rainbowGradient(task.id)` in `ProjectTile.tsx`: the task id is hashed to pick the starting hue and gradient angle, so every note looks slightly different but keeps the same look on reload. Pastel stops (`hsl(... 90% 72%)`) with dark text (`#111827`); -2deg tilt, deep shadow, red push-pin
   - Layout: tile switches to `flex-col`; project name becomes a smaller line at the top, note is centered below it (`my-auto`), `w-[80%]` (max 360px), `min-h-[55%]`, bold 24px text (19px at `md`, where the 3x3 grid tiles are smallest), clamped to 3 lines
   - `compactPostIt` prop (passed by MobileProjectCarousel in landscape, 180px tiles): `w-[85%]`, 15px text
   - Wiggle: `.postit-wiggle` keyframes in `src/index.css` play once when the tile mounts (page load, swiping the carousel); disabled under `prefers-reduced-motion`
