@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Plus, BarChart2 } from 'lucide-react';
+import { Plus, BarChart2, HelpCircle } from 'lucide-react';
 import {
   DndContext,
   DragOverlay,
@@ -16,15 +16,19 @@ import ProjectTile from './ProjectTile';
 import AddProjectModal from './AddProjectModal';
 import TaskModal from './TaskModal';
 import NotesModal from './NotesModal';
+import WorkedOnModal from './WorkedOnModal';
 import KanbanView from './KanbanView';
 import OverviewModal from './OverviewModal';
 import TaskOverviewModal from './TaskOverviewModal';
 import GanttModal from './GanttModal';
+import FadeGuideModal from './FadeGuideModal';
 import MobileProjectCarousel from './MobileProjectCarousel';
 import { supabase, type Project, type Board } from '../lib/supabase';
 import AuthPanel from "@/components/AuthPanel";
 import SignInModal from "@/components/SignInModal";
 import { useIsMobile } from '@/hooks/useIsMobile';
+import { useToday } from '@/hooks/useToday';
+import { localDate } from '@/lib/idle';
 
 // --- SortableGridCell ---
 interface SortableGridCellProps {
@@ -38,6 +42,9 @@ interface SortableGridCellProps {
   onShowNotes: (project: Project) => void;
   onOpenKanban: (project: Project) => void;
   onRequestMove: (project: Project) => void;
+  onLogWork: (project: Project) => void;
+  fadeStartedOn?: string | null;
+  today: string;
 }
 
 function SortableGridCell({
@@ -51,6 +58,9 @@ function SortableGridCell({
   onShowNotes,
   onOpenKanban,
   onRequestMove,
+  onLogWork,
+  fadeStartedOn,
+  today,
 }: SortableGridCellProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver } =
     useSortable({ id: position });
@@ -73,6 +83,9 @@ function SortableGridCell({
           onShowNotes={onShowNotes}
           onOpenKanban={onOpenKanban}
           onRequestMove={onRequestMove}
+          onLogWork={onLogWork}
+          fadeStartedOn={fadeStartedOn}
+          today={today}
           isDragging={isDragging}
           isDragOver={isOver}
           dragListeners={listeners as React.HTMLAttributes<HTMLDivElement>}
@@ -121,9 +134,11 @@ export default function ProjectGrid({
   const [pendingPosition, setPendingPosition] = useState<number | null>(null);
   const [selectedProjectForTasks, setSelectedProjectForTasks] = useState<Project | null>(null);
   const [selectedProjectForNotes, setSelectedProjectForNotes] = useState<Project | null>(null);
+  const [selectedProjectForWork, setSelectedProjectForWork] = useState<Project | null>(null);
   const [selectedProjectForKanban, setSelectedProjectForKanban] = useState<Project | null>(null);
   const [showOverview, setShowOverview] = useState(false);
   const [showTaskOverview, setShowTaskOverview] = useState(false);
+  const [showFadeGuide, setShowFadeGuide] = useState(false);
   const [showGantt, setShowGantt] = useState(false);
   const [ganttScopePicker, setGanttScopePicker] = useState(false);
   const [ganttBoardId, setGanttBoardId] = useState<string | null>(null);
@@ -135,6 +150,8 @@ export default function ProjectGrid({
   const lastTabTapRef = useRef<{ boardId: string; time: number } | null>(null);
 
   const isMobile = useIsMobile();
+  const today = useToday();
+  const fadeStartedOn = boards.find((b) => b.id === currentBoardId)?.fade_started_on;
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => setUser(data.user ?? null));
@@ -350,6 +367,25 @@ export default function ProjectGrid({
     } catch (err) {
       console.error("Unexpected error renaming board:", err);
     }
+  };
+
+  const handleToggleFade = async (board: Board) => {
+    if (!user) return;
+    const fade_started_on = board.fade_started_on ? null : localDate();
+    const { error } = await supabase
+      .from('boards')
+      .update({ fade_started_on, updated_at: new Date().toISOString() })
+      .eq('id', board.id);
+    if (error) {
+      console.error('Error changing board fading:', error);
+      alert(
+        error.message.includes('fade_started_on')
+          ? 'Could not save: the "fade_started_on" column is missing. Run the fading glow migration in Supabase.'
+          : 'Could not change fading. Please try again.'
+      );
+      return;
+    }
+    setBoards(boards.map((b) => (b.id === board.id ? { ...b, fade_started_on } : b)));
   };
 
   const handleDeleteBoard = async (boardId: string) => {
@@ -628,6 +664,15 @@ export default function ProjectGrid({
               >
                 Tasks
               </button>
+              {fadeStartedOn && (
+                <button
+                  onClick={() => setShowFadeGuide(true)}
+                  className="px-3 py-1 rounded border border-zinc-600 text-zinc-300 hover:bg-zinc-800 text-sm whitespace-nowrap flex items-center gap-1.5"
+                >
+                  <HelpCircle size={14} />
+                  Fade guide
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -644,6 +689,9 @@ export default function ProjectGrid({
             onShowTasks={handleShowTasks}
             onShowNotes={handleShowNotes}
             onRequestMove={setProjectToMove}
+            onLogWork={setSelectedProjectForWork}
+            fadeStartedOn={fadeStartedOn}
+            today={today}
           />
         ) : (
           /* Desktop/tablet: 3x3 grid with touch-friendly drag-and-drop */
@@ -668,6 +716,9 @@ export default function ProjectGrid({
                     onShowNotes={handleShowNotes}
                     onOpenKanban={setSelectedProjectForKanban}
                     onRequestMove={setProjectToMove}
+                    onLogWork={setSelectedProjectForWork}
+                    fadeStartedOn={fadeStartedOn}
+                    today={today}
                   />
                 ))}
               </div>
@@ -685,6 +736,8 @@ export default function ProjectGrid({
                         onToggleCompleted={() => {}}
                         onShowTasks={() => {}}
                         onShowNotes={() => {}}
+                        fadeStartedOn={fadeStartedOn}
+                        today={today}
                         isDragging={false}
                         isDragOver={false}
                       />
@@ -722,6 +775,8 @@ export default function ProjectGrid({
         boards={boards}
       />
 
+      <FadeGuideModal isOpen={showFadeGuide} onClose={() => setShowFadeGuide(false)} />
+
       <GanttModal
         isOpen={showGantt}
         onClose={() => setShowGantt(false)}
@@ -749,11 +804,24 @@ export default function ProjectGrid({
         />
       )}
 
+      {selectedProjectForWork && (
+        <WorkedOnModal
+          project={selectedProjectForWork}
+          onClose={() => setSelectedProjectForWork(null)}
+          onSaved={() => {
+            setSelectedProjectForWork(null);
+            loadProjects(currentBoardId);
+          }}
+        />
+      )}
+
       <OverviewModal
         isOpen={showOverview}
         onClose={() => setShowOverview(false)}
         projects={projects}
         boardName={boards.find(b => b.id === currentBoardId)?.name || 'Board'}
+        fadeStartedOn={fadeStartedOn}
+        today={today}
       />
 
       {selectedProjectForKanban && (
@@ -785,6 +853,12 @@ export default function ProjectGrid({
                   className="w-full py-3 rounded-lg bg-zinc-800 text-white hover:bg-zinc-700 text-sm font-medium transition-colors"
                 >
                   Rename
+                </button>
+                <button
+                  onClick={() => { setBoardMenuId(null); handleToggleFade(board); }}
+                  className="w-full py-3 rounded-lg bg-zinc-800 text-white hover:bg-zinc-700 text-sm font-medium transition-colors"
+                >
+                  {board.fade_started_on ? 'Turn off fading' : 'Fade idle projects'}
                 </button>
                 <button
                   onClick={() => { setBoardMenuId(null); handleDeleteBoard(board.id); }}

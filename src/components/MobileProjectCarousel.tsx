@@ -13,6 +13,9 @@ interface MobileProjectCarouselProps {
   onShowTasks: (project: Project) => void;
   onShowNotes: (project: Project) => void;
   onRequestMove: (project: Project) => void;
+  onLogWork: (project: Project) => void;
+  fadeStartedOn?: string | null;
+  today: string;
 }
 
 export default function MobileProjectCarousel({
@@ -25,6 +28,9 @@ export default function MobileProjectCarousel({
   onShowTasks,
   onShowNotes,
   onRequestMove,
+  onLogWork,
+  fadeStartedOn,
+  today,
 }: MobileProjectCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [touchStart, setTouchStart] = useState<number | null>(null);
@@ -119,7 +125,7 @@ export default function MobileProjectCarousel({
         style={{ minHeight: tileHeight + 8 }}
       >
         <div
-          className={isLandscape ? 'flex gap-3 px-4' : 'w-full px-4'}
+          className={isLandscape ? 'flex gap-4 px-4' : 'w-full px-4'}
           style={{
             transform: `translateX(${isDragging ? dragOffset : 0}px)`,
             transition: isDragging ? 'none' : 'transform 300ms ease-out',
@@ -137,6 +143,9 @@ export default function MobileProjectCarousel({
                     onShowTasks={onShowTasks}
                     onShowNotes={onShowNotes}
                     onRequestMove={onRequestMove}
+                    onLogWork={onLogWork}
+                    fadeStartedOn={fadeStartedOn}
+                    today={today}
                     compactPostIt={isLandscape}
                     isDragging={false}
                     isDragOver={false}

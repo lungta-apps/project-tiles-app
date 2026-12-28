@@ -16,6 +16,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { supabase, Project, Task } from '../lib/supabase';
+import { recordWorkedToday } from '../lib/idle';
 
 type Status = 'todo' | 'in_progress' | 'done';
 
@@ -310,6 +311,7 @@ export default function KanbanView({ project, onClose }: KanbanViewProps) {
         .update({ status: newStatus, ...(clearsNext ? { is_next: false } : {}), updated_at: new Date().toISOString() })
         .eq('id', taskId);
       if (error) { console.error('Error updating status:', error); setTasks(previousTasks); }
+      else if (newStatus === 'done') await recordWorkedToday(project.id);
     } else if (overTask) {
       if (draggedTask.status === overTask.status) {
         // Same column — reorder and save positions
@@ -353,6 +355,7 @@ export default function KanbanView({ project, onClose }: KanbanViewProps) {
           .update({ status: newStatus, ...(clearsNext ? { is_next: false } : {}), updated_at: new Date().toISOString() })
           .eq('id', taskId);
         if (error) { console.error('Error updating status:', error); setTasks(previousTasks); }
+        else if (newStatus === 'done') await recordWorkedToday(project.id);
       }
     }
   };

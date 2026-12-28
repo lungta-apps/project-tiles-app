@@ -19,6 +19,10 @@ export interface Project {
   tasks?: Task[];
   start_date?: string | null;
   end_date?: string | null;
+  /** YYYY-MM-DD of the last logged work session */
+  last_worked_on?: string | null;
+  /** "Where did you leave off, and what's next?" */
+  left_off_note?: string | null;
 }
 
 export interface Board {
@@ -28,6 +32,8 @@ export interface Board {
   position: number;
   created_at: string;
   updated_at: string;
+  /** YYYY-MM-DD fading was switched on; null/undefined = tiles don't fade */
+  fade_started_on?: string | null;
 }
 
 export interface Task {

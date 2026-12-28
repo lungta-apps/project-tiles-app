@@ -1,14 +1,17 @@
 import { X } from 'lucide-react';
 import { Project } from '../lib/supabase';
+import { getIdleInfo, tileLines } from '../lib/idle';
 
 interface OverviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   projects: Project[];
   boardName: string;
+  fadeStartedOn?: string | null;
+  today: string;
 }
 
-export default function OverviewModal({ isOpen, onClose, projects, boardName }: OverviewModalProps) {
+export default function OverviewModal({ isOpen, onClose, projects, boardName, fadeStartedOn, today }: OverviewModalProps) {
   if (!isOpen) return null;
 
   // Create array of 9 grid positions
@@ -37,14 +40,20 @@ export default function OverviewModal({ isOpen, onClose, projects, boardName }: 
         <h2 className="text-white text-lg mb-4 text-center">{boardName} Overview</h2>
 
         <div className="grid grid-cols-3 gap-2 aspect-square">
-          {gridItems.map(({ position, project }) => (
+          {gridItems.map(({ position, project }) => {
+            const idle = project ? getIdleInfo(project, fadeStartedOn, today) : null;
+            const lines = project ? tileLines(project.color, idle?.level ?? 0) : null;
+            return (
             <div
               key={position}
               className="rounded-md flex items-center justify-center p-1"
               style={{
                 backgroundColor: '#18181b',
-                border: project ? `2px solid ${project.color}` : '2px dashed #3f3f46',
-                boxShadow: project ? `0 0 8px ${project.color}40` : 'none',
+                border: lines ? `2px solid ${lines.inner.borderColor}` : '2px dashed #3f3f46',
+                boxShadow: project && idle?.level !== 3 ? `0 0 8px ${project.color}40` : 'none',
+                // Second line, same meaning as on the full-size tiles
+                outline: idle && lines?.outer ? `1px solid ${lines.outer.borderColor}` : undefined,
+                outlineOffset: '1px',
                 opacity: project?.completed ? 0.5 : 1,
               }}
             >
@@ -110,7 +119,8 @@ export default function OverviewModal({ isOpen, onClose, projects, boardName }: 
                 <span className="text-zinc-600 text-xs">Empty</span>
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

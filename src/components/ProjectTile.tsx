@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { LayoutDashboard } from 'lucide-react';
 import { Project } from '../lib/supabase';
+import { getIdleInfo, tileLines, localDate } from '../lib/idle';
 import { useIsMobile } from '@/hooks/useIsMobile';
 
 // Rainbow gradient for a post-it. Seeded by the task id, so each note gets its
@@ -28,6 +29,12 @@ interface ProjectTileProps {
   onToggleCompleted: (id: string) => void;
   onOpenKanban?: (project: Project) => void;
   onRequestMove?: (project: Project) => void;
+  /** Opens the "Worked on it" dialog (only shown on fading boards) */
+  onLogWork?: (project: Project) => void;
+  /** Date this board's fading was switched on; empty = no fading */
+  fadeStartedOn?: string | null;
+  /** Today as YYYY-MM-DD */
+  today?: string;
   /** Smaller post-it for short tiles (e.g. 3-up landscape phone carousel) */
   compactPostIt?: boolean;
   isDragging: boolean;
@@ -45,6 +52,9 @@ export default function ProjectTile({
   onToggleCompleted,
   onOpenKanban,
   onRequestMove,
+  onLogWork,
+  fadeStartedOn,
+  today = localDate(),
   compactPostIt = false,
   isDragging,
   isDragOver,
@@ -177,6 +187,15 @@ export default function ProjectTile({
     ? undefined
     : project.tasks?.find((task) => task.is_next && task.status !== 'done');
 
+  // On fading boards, the glow drops the longer the project goes untouched
+  const idle = getIdleInfo(project, fadeStartedOn, today);
+  const idleLevel = idle?.level ?? 0;
+  const lines = tileLines(project.color, idleLevel);
+  // Once a tile starts to dim, show where you left off so it's easy to restart
+  const leftOffNote = idleLevel > 0 ? project.left_off_note?.trim() : undefined;
+  // Bottom padding leaves room for the footer row on fading boards
+  const bottomPadding = idle ? (compactPostIt ? 'pb-9' : 'pb-12') : compactPostIt ? 'pb-5' : 'pb-7';
+
   // Merge our touch handlers with dnd-kit's so neither overrides the other.
   // Spreading dragListeners then defining onTouchStart directly would override dnd-kit's handler.
   const { onTouchStart: dndTouchStart, onTouchMove: dndTouchMove, onTouchEnd: dndTouchEnd, onMouseDown: dndMouseDown, ...otherListeners } =
@@ -185,15 +204,11 @@ export default function ProjectTile({
   return (
     <div
       ref={tileRef}
-      className={`relative w-full h-full bg-zinc-800 rounded-lg flex ${nextTask ? `flex-col items-center justify-start ${compactPostIt ? 'pt-2 pb-5' : 'pt-4 pb-7'}` : 'items-center justify-center'} transition-opacity duration-300 cursor-pointer select-none ${isDragging ? 'opacity-50' : ''} ${project.completed ? 'opacity-50' : ''}`}
+      className={`relative w-full h-full bg-zinc-800 rounded-lg flex flex-col items-center ${nextTask ? `justify-start ${compactPostIt ? 'pt-2' : 'pt-4'} ${bottomPadding}` : 'justify-center'} transition-opacity duration-300 cursor-pointer select-none ${isDragging ? 'opacity-50' : ''} ${project.completed ? 'opacity-50' : ''}`}
       style={{
         borderWidth: '2px',
-        borderColor: isDragOver ? '#3B82F6' : project.color,
-        boxShadow: `
-          0 0 8px ${project.color}80,
-          0 0 16px ${project.color}60,
-          0 0 24px ${project.color}40
-        `,
+        ...lines.inner,
+        ...(isDragOver ? { borderColor: '#3B82F6' } : {}),
       }}
       {...otherListeners}
       {...dragAttributes}
@@ -215,6 +230,14 @@ export default function ProjectTile({
         }
       }}
     >
+      {/* Second line just outside the border, only on fading boards */}
+      {idle && lines.outer && (
+        <span
+          className="absolute -inset-2 rounded-[14px] border-2 pointer-events-none"
+          style={lines.outer}
+          aria-hidden="true"
+        />
+      )}
       {hasNotes && (
         <button
           type="button"
@@ -255,12 +278,14 @@ export default function ProjectTile({
           // Centered "hero" note: the main thing you see on the tile
           className={`postit-wiggle relative my-auto flex items-center justify-center text-center rounded-sm ${
             compactPostIt
-              ? 'w-[85%] min-h-[55%] px-3 pt-4 pb-3'
-              : 'w-[80%] max-w-[360px] min-h-[55%] px-5 pt-7 pb-5'
-          }`}
+              ? 'w-[85%] px-3 pt-4 pb-3'
+              : 'w-[80%] max-w-[360px] px-5 pt-7 pb-5'
+          } ${leftOffNote ? 'min-h-[38%]' : 'min-h-[55%]'}`}
           style={{
             background: rainbowGradient(nextTask.id),
             color: '#111827',
+            // The bright note would hide the fade, so it quiets down with the tile
+            filter: idleLevel >= 2 ? `saturate(${idleLevel === 3 ? 0.4 : 0.65}) brightness(${idleLevel === 3 ? 0.75 : 0.88})` : undefined,
             transform: 'rotate(-2deg)',
             boxShadow: '4px 10px 24px rgba(0,0,0,0.75), 0 2px 4px rgba(0,0,0,0.5)',
           }}
@@ -285,6 +310,49 @@ export default function ProjectTile({
             {nextTask.description}
           </span>
         </button>
+      )}
+
+      {/* Where you left off, once the tile has started to dim */}
+      {leftOffNote && (
+        <button
+          type="button"
+          className={`relative w-[85%] max-w-[380px] text-left border-l-2 pl-2 text-zinc-200 hover:text-white transition-colors ${
+            compactPostIt ? 'mt-1 text-xs' : 'mt-3 text-sm'
+          }`}
+          style={{ borderColor: project.color }}
+          onMouseDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onDragStart={(e) => e.stopPropagation()}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); onLogWork?.(project); }}
+          aria-label={`Where you left off: ${leftOffNote}`}
+          title={leftOffNote}
+        >
+          <span
+            className={`break-words ${compactPostIt ? 'line-clamp-1' : nextTask ? 'line-clamp-2 lg:line-clamp-4' : 'line-clamp-4'}`}
+          >
+            {leftOffNote}
+          </span>
+        </button>
+      )}
+
+      {idle && (
+        <div className={`absolute flex items-center ${compactPostIt ? 'left-2 right-8 bottom-2 gap-1.5' : 'left-3 right-9 bottom-2.5 gap-2'}`}>
+          <button
+            type="button"
+            className="px-2 py-0.5 rounded-full border border-zinc-600 text-zinc-200 text-xs whitespace-nowrap hover:bg-zinc-700 hover:text-white transition-colors"
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
+            onDragStart={(e) => e.stopPropagation()}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); onLogWork?.(project); }}
+          >
+            Worked on it
+          </button>
+          <span className="text-xs text-zinc-400 truncate">{idle.label}</span>
+        </div>
       )}
 
       <button

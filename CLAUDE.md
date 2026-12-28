@@ -71,9 +71,11 @@ App.tsx
     ├── AddProjectModal.tsx (create/edit projects)
     ├── TaskModal.tsx (manage 10 tasks per project)
     ├── NotesModal.tsx (add notes to project)
+    ├── WorkedOnModal.tsx (log a work session + "where did you leave off" note)
     ├── OverviewModal.tsx (mobile-only mini grid view)
     ├── TaskOverviewModal.tsx (cross-board task summary, all screen sizes)
     ├── GanttModal.tsx (timeline view, all active projects across boards)
+    ├── FadeGuideModal.tsx (cheat sheet for the border lines)
     └── SignInModal.tsx
 ```
 
@@ -83,7 +85,7 @@ App.tsx
   - Dismiss by clicking/tapping outside, or pressing **Esc** (keyboard)
   - **Edit Project**: opens AddProjectModal with name + color fields; when >1 board exists also shows a **Board** dropdown pre-set to the current board — changing it moves the project to the first available slot on the target board (alerts if full)
 - **Double-click** on project tile: Opens task modal
-- **Double-tap/double-click** on board tab: Opens a menu with Rename and Delete options
+- **Double-tap/double-click** on board tab: Opens a menu with Rename, Fade idle projects (on/off) and Delete options
 - **Click** empty grid cell: Opens add project modal (shows sign-in modal if not authenticated)
 - **Drag-and-drop**: Reorder project tiles and board tabs (desktop only)
 - **Overview button** (mobile only): Shows mini 3x3 grid popup of all tiles for quick reference
@@ -117,6 +119,28 @@ App.tsx
   - Clicking the post-it opens TaskModal; hidden on completed projects
   - Marking the task Done (TaskModal status cycle or Kanban drag to Done) clears `is_next`, removing the post-it
   - Requires migration: `ALTER TABLE tasks ADD COLUMN IF NOT EXISTS is_next boolean NOT NULL DEFAULT false;` — TaskModal shows an inline error if the column is missing
+
+### Fading Glow (idle projects)
+
+- Per board, off by default. Double-click a board tab → **Fade idle projects** / **Turn off fading** (sets `boards.fade_started_on` to today / null)
+- Logic lives in `src/lib/idle.ts`: each tile on a fading board has two border lines (`tileLines`). 0-6 days since last worked = two bright lines, 7-13 = outer line dim, 14-20 = outer line gone, 21+ = single dim line. Stages differ by line count, not just shade, on purpose. The post-it also quiets down from 14 days
+- Each tile on a fading board gets a footer: **Worked on it** button + "9 days ago". Completed projects never fade
+- **Worked on it** opens WorkedOnModal: optional "Where did you leave off, and what's next?" note, and a date (defaults to today, can be backdated). Saves `projects.last_worked_on` + `projects.left_off_note`. **Clear** (with confirm) sets both to null, back to "Not logged yet"
+- The note appears on the front of the tile from day 7; clicking it opens WorkedOnModal
+- Finishing a task (TaskModal save or Kanban drag to Done) also sets `last_worked_on` to today, on every board. Opening, editing, reordering or renaming does not count
+- **Fade guide** button (right of Tasks, only on fading boards) opens FadeGuideModal, a picture of the four stages drawn with `tileLines`; wording comes from `IDLE_STAGES` in `idle.ts`
+- Never-logged projects show "Not logged yet" and count from `fade_started_on` (or `created_at` if later)
+- Don't use `updated_at` for this: reordering and renaming change it
+- `useToday` re-checks the date when the window regains focus, so an installed app left open stays accurate
+- Requires migration:
+  ```sql
+  ALTER TABLE projects
+    ADD COLUMN IF NOT EXISTS last_worked_on date,
+    ADD COLUMN IF NOT EXISTS left_off_note text;
+
+  ALTER TABLE boards
+    ADD COLUMN IF NOT EXISTS fade_started_on date;
+  ```
 
 ### Color System
 
