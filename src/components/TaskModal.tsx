@@ -13,6 +13,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { supabase, Project, Task } from '../lib/supabase';
+import { recordWorkedToday } from '../lib/idle';
 
 interface TaskModalProps {
   project: Project;
@@ -25,6 +26,8 @@ type UITask = {
   description: string;
   status: 'todo' | 'in_progress' | 'done';
   isNext: boolean;
+  /** Was already done when the modal opened, so saving doesn't count as new work */
+  wasDone: boolean;
 };
 
 const makeKey = () => Math.random().toString(36).slice(2, 9);
@@ -171,6 +174,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
         description: task.description,
         status: task.status,
         isNext: !!task.is_next,
+        wasDone: task.status === 'done',
       }));
 
       setTasks(loadedTasks);
@@ -210,7 +214,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
   };
 
   const handleAddTask = () => {
-    setTasks((prev) => [...prev, { key: makeKey(), id: null, description: '', status: 'todo' as const, isNext: false }]);
+    setTasks((prev) => [...prev, { key: makeKey(), id: null, description: '', status: 'todo' as const, isNext: false, wasDone: false }]);
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -267,6 +271,11 @@ const TaskModal: React.FC<TaskModalProps> = ({ project, onClose }) => {
       results.forEach((result) => {
         if (result.error) throw result.error;
       });
+
+      // Finishing a task counts as working on the project
+      if (tasks.some((t) => t.status === 'done' && !t.wasDone && t.description.trim())) {
+        await recordWorkedToday(project.id);
+      }
 
       onClose();
     } catch (error) {
